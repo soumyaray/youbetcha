@@ -12,16 +12,18 @@ export class VideoGateway {
   constructor(private readonly youtube: youtube_v3.Youtube) {}
 
   async insert(params: VideoInsertParams): Promise<Record<string, unknown>> {
-    const response = await this.youtube.videos.insert({
-      part: params.part,
-      requestBody: params.requestBody,
-      media: {
-        body: createReadStream(params.mediaPath),
+    const response = await this.youtube.videos.insert(
+      {
+        part: params.part,
+        requestBody: params.requestBody,
+        media: {
+          body: createReadStream(params.mediaPath),
+        },
       },
-      ...(params.onUploadProgress
+      params.onUploadProgress
         ? { onUploadProgress: params.onUploadProgress }
-        : {}),
-    });
+        : {},
+    );
     return response.data as Record<string, unknown>;
   }
 }

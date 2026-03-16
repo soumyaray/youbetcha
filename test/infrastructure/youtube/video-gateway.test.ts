@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { VideoGateway } from "../../../src/infrastructure/youtube/video-gateway.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: test helper for mock call arg extraction
-function firstCallArg(fn: { mock: { calls: unknown[][] } }): any {
-  return (fn.mock.calls[0] as unknown[])[0];
+function callArg(fn: { mock: { calls: unknown[][] } }, index = 0): any {
+  return (fn.mock.calls[0] as unknown[])[index];
 }
 
 describe("VideoGateway", () => {
@@ -39,13 +39,14 @@ describe("VideoGateway", () => {
     });
 
     expect(insertFn).toHaveBeenCalledTimes(1);
-    const args = firstCallArg(insertFn);
-    expect(args.requestBody.snippet.title).toBe("lecture-01");
-    expect(args.media.body).toBeInstanceOf(ReadStream);
+    const params = callArg(insertFn, 0);
+    expect(params.requestBody.snippet.title).toBe("lecture-01");
+    expect(params.media.body).toBeInstanceOf(ReadStream);
+    expect(params.onUploadProgress).toBeUndefined();
     expect(result.id).toBe("abc123");
   });
 
-  it("passes onUploadProgress callback to the youtube API", async () => {
+  it("passes onUploadProgress in options (second arg) to the youtube API", async () => {
     const insertFn = mock(() =>
       Promise.resolve({
         data: { id: "abc123", snippet: { title: "lecture-01" } },
@@ -62,11 +63,14 @@ describe("VideoGateway", () => {
       onUploadProgress: progressFn,
     });
 
-    const args = firstCallArg(insertFn);
-    expect(args.onUploadProgress).toBe(progressFn);
+    const params = callArg(insertFn, 0);
+    expect(params.onUploadProgress).toBeUndefined();
+
+    const options = callArg(insertFn, 1);
+    expect(options.onUploadProgress).toBe(progressFn);
   });
 
-  it("omits onUploadProgress when not provided", async () => {
+  it("passes empty options when no progress callback provided", async () => {
     const insertFn = mock(() =>
       Promise.resolve({
         data: { id: "abc123", snippet: { title: "lecture-01" } },
@@ -81,7 +85,7 @@ describe("VideoGateway", () => {
       mediaPath: videoPath,
     });
 
-    const args = firstCallArg(insertFn);
-    expect(args.onUploadProgress).toBeUndefined();
+    const options = callArg(insertFn, 1);
+    expect(options).toEqual({});
   });
 });

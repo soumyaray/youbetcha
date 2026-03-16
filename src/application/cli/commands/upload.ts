@@ -9,7 +9,7 @@ import {
 
 function createDryRunService(fileDiscovery: FileDiscovery): BatchUploadService {
   return new BatchUploadService({
-    findVideos: (pattern) => fileDiscovery.findVideos(pattern),
+    findVideos: (patterns) => fileDiscovery.findVideos(patterns),
     findSubtitles: (video) => fileDiscovery.findSubtitles(video),
     uploadVideo: async (video, _overrides, onProgress) => {
       const steps = 10;
@@ -41,8 +41,17 @@ export function createUploadCommand(
   fileDiscovery?: FileDiscovery,
 ): Command {
   return new Command("upload")
-    .description("Batch upload videos and auto-discover subtitles")
-    .argument("<glob>", "Glob pattern for video files (e.g., lectures/*.mp4)")
+    .description(
+      "Batch upload videos and auto-discover subtitles.\n" +
+        "Subtitles are matched by convention: <video-stem>.<lang>.<ext>\n" +
+        "  e.g., lecture-01.en.srt, lecture-01.ja.vtt\n" +
+        "  Supported formats: .srt, .vtt, .sbv, .sub\n" +
+        "  Language codes: BCP-47 (en, ja, pt-BR, etc.)",
+    )
+    .argument(
+      "<patterns...>",
+      'Glob pattern or file paths (e.g., "lectures/*.mp4" or lectures/*.mp4)',
+    )
     .option("-t, --title <title>", "Override video title")
     .option("-d, --description <desc>", "Video description")
     .option(
@@ -55,7 +64,7 @@ export function createUploadCommand(
       "Add uploaded videos to a playlist (name or ID)",
     )
     .option("--dry-run", "Simulate uploads without calling the YouTube API")
-    .action(async (glob: string, opts: Record<string, unknown>) => {
+    .action(async (patterns: string[], opts: Record<string, unknown>) => {
       const overrides: BatchUploadOptions = {};
       if (opts.title) overrides.title = opts.title as string;
       if (opts.description) overrides.description = opts.description as string;
@@ -75,7 +84,7 @@ export function createUploadCommand(
           ? createDryRunService(fileDiscovery)
           : service;
 
-      const results = await activeService.execute(glob, overrides);
+      const results = await activeService.execute(patterns, overrides);
 
       if (results.length === 0) {
         console.log("No videos found matching the pattern.");

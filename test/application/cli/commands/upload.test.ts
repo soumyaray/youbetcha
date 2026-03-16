@@ -17,11 +17,11 @@ describe("upload command", () => {
     await program.parseAsync(["node", "test", "upload", "lectures/*.mp4"]);
 
     expect(executeFn).toHaveBeenCalledTimes(1);
-    const [pattern, overrides] = executeFn.mock.calls[0] as unknown as [
-      string,
+    const [patterns, overrides] = executeFn.mock.calls[0] as unknown as [
+      string[],
       Record<string, unknown>,
     ];
-    expect(pattern).toBe("lectures/*.mp4");
+    expect(patterns).toEqual(["lectures/*.mp4"]);
     expect(typeof overrides.onVideoProgress).toBe("function");
   });
 

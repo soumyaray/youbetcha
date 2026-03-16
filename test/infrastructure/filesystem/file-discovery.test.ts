@@ -48,6 +48,35 @@ describe("FileDiscovery", () => {
     expect(subs.map((s) => s.languageCode).sort()).toEqual(["en", "ja"]);
   });
 
+  it("finds videos from multiple patterns (shell-expanded paths)", async () => {
+    writeFileSync(join(testDir, "lecture-01.mp4"), "");
+    writeFileSync(join(testDir, "lecture-02.mp4"), "");
+
+    const discovery = new FileDiscovery();
+    const videos = await discovery.findVideos([
+      join(testDir, "lecture-01.mp4"),
+      join(testDir, "lecture-02.mp4"),
+    ]);
+
+    expect(videos).toHaveLength(2);
+    expect(videos.map((v) => v.stem).sort()).toEqual([
+      "lecture-01",
+      "lecture-02",
+    ]);
+  });
+
+  it("deduplicates when glob and literal paths overlap", async () => {
+    writeFileSync(join(testDir, "lecture-01.mp4"), "");
+
+    const discovery = new FileDiscovery();
+    const videos = await discovery.findVideos([
+      join(testDir, "lecture-*.mp4"),
+      join(testDir, "lecture-01.mp4"),
+    ]);
+
+    expect(videos).toHaveLength(1);
+  });
+
   it("returns empty array when no subtitles exist for a video", async () => {
     writeFileSync(join(testDir, "lecture-01.mp4"), "");
 

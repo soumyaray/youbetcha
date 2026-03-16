@@ -6,7 +6,7 @@ import type { CaptionResult } from "../responses/caption-result.ts";
 import type { UploadResult } from "../responses/upload-result.ts";
 
 export interface BatchUploadDeps {
-  findVideos(pattern: string): Promise<VideoFile[]>;
+  findVideos(patterns: string | string[]): Promise<VideoFile[]>;
   findSubtitles(video: VideoFile): Promise<SubtitleFile[]>;
   uploadVideo(
     video: VideoFile,
@@ -39,7 +39,7 @@ export class BatchUploadService {
   constructor(private readonly deps: BatchUploadDeps) {}
 
   async execute(
-    pattern: string,
+    patterns: string | string[],
     options?: BatchUploadOptions,
   ): Promise<BatchUploadResult[]> {
     const {
@@ -54,7 +54,7 @@ export class BatchUploadService {
       ? await this.resolvePlaylist(playlist)
       : undefined;
 
-    const videos = await this.deps.findVideos(pattern);
+    const videos = await this.deps.findVideos(patterns);
 
     onBatchStart?.(videos.map((v) => v.stem));
 

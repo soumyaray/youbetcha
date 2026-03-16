@@ -1,3 +1,6 @@
+# Dependencies
+node_modules/
+
 # AI tooling
 CLAUDE.local.md
 .claude/*

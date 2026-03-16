@@ -94,12 +94,12 @@ See `CLAUDE.md` → "Architecture" for full layer paths and conventions. Key dec
 - [x] 5b Implementation: encrypted file token storage
 - [x] 6a Failing test: YouTube gateway + mapper (video upload)
 - [x] 6b Implementation: video upload via YouTube API
-- [ ] 7a Failing test: caption upload gateway + mapper
-- [ ] 7b Implementation: caption upload
-- [ ] 8a Failing test: batch upload service (orchestrates discovery → upload → captions)
-- [ ] 8b Implementation: batch upload service
-- [ ] 9 CLI entry point wiring (commands, help text, progress output)
-- [ ] 10 Manual verification of full workflow
+- [x] 7a Failing test: caption upload gateway + mapper
+- [x] 7b Implementation: caption upload
+- [x] 8a Failing test: batch upload service (orchestrates discovery → upload → captions)
+- [x] 8b Implementation: batch upload service (parallel execution)
+- [x] 9 CLI entry point wiring (commander, upload command, help text)
+- [ ] 10 Manual verification of full workflow (requires OAuth setup)
 
 ## Future Todos
 

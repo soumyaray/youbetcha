@@ -43,7 +43,7 @@ Deliver incrementally, one capability at a time:
 
 - [x] **Q1 — Language**: ~~Python vs TypeScript vs other?~~ **Decision: TypeScript with Bun runtime** — enables code sharing across CLI, web, and desktop targets
 - [x] **Q2 — Config format**: ~~YAML manifest? CSV? Directory convention?~~ **Decision: Glob expansion** — user provides a glob pattern (e.g., `CSDS2026-*.mp4`) and the CLI discovers matching files. No manifest needed for now.
-- [x] **Q3 — Auth storage**: ~~OS keychain? Local file? XDG config dir?~~ **Decision: OS keychain** via an abstracted storage interface (strategy pattern) so alternative backends (file-based, env vars, etc.) can be swapped in later
+- [x] **Q3 — Auth storage**: ~~OS keychain? Local file? XDG config dir?~~ **Decision: Encrypted file storage** via an abstracted `TokenStorage` interface (strategy pattern). Initial backend is AES-256-GCM encrypted local file. Keychain adapter deferred (keytar is deprecated; revisit when a maintained alternative emerges).
 - [x] **Q4 — Subtitle pairing**: ~~Naming convention? Explicit mapping?~~ **Decision: Convention-based auto-discovery** — given a video `foo.mp4`, the CLI looks for `foo.en.srt`, `foo.ja.vtt`, etc. (pattern: `<video-stem>.<lang-code>.<ext>`, supports `.srt`, `.vtt`, `.sbv`, `.sub`). BCP-47 language codes. No warning if absent — just log when subtitles are found.
 - [x] **Q5 — Progress/resume**: ~~Resumable from where it stopped?~~ **Decision: Deferred** — not needed for initial version
 - [x] **Q6 — Rate limiting**: ~~Auto-pause or user-managed?~~ **Decision: Deferred** — not needed for initial version
@@ -86,12 +86,12 @@ See `CLAUDE.md` → "Architecture" for full layer paths and conventions. Key dec
 
 - [x] 1 Decide on language, runtime, and architecture (TypeScript + Bun + DDD)
 - [x] 2 Scaffold project (Bun init, DDD folder structure, Biome linter, bun:test)
-- [ ] 3a Failing test: domain value objects (VideoMetadata, SubtitleFile, LanguageCode)
-- [ ] 3b Implementation: domain value objects
-- [ ] 4a Failing test: file discovery service (glob expansion, subtitle auto-matching)
-- [ ] 4b Implementation: file discovery infrastructure + application service
-- [ ] 5a Failing test: auth token storage interface + keychain adapter
-- [ ] 5b Implementation: OAuth 2.0 flow with keychain storage
+- [x] 3a Failing test: domain entities (VideoFile, SubtitleFile)
+- [x] 3b Implementation: domain entities
+- [x] 4a Failing test: file discovery (glob expansion, subtitle auto-matching)
+- [x] 4b Implementation: FileDiscovery infrastructure
+- [x] 5a Failing test: auth token storage interface + in-memory adapter
+- [ ] 5b Implementation: encrypted file token storage
 - [ ] 6a Failing test: YouTube gateway + mapper (video upload)
 - [ ] 6b Implementation: video upload via resumable upload API
 - [ ] 7a Failing test: caption upload gateway + mapper
@@ -101,9 +101,21 @@ See `CLAUDE.md` → "Architecture" for full layer paths and conventions. Key dec
 - [ ] 9 CLI entry point wiring (commands, help text, progress output)
 - [ ] 10 Manual verification of full workflow
 
+## Future Todos
+
+Deferred items to revisit after initial version:
+
+- [ ] **Keychain token storage adapter** — replace encrypted file with OS keychain once a maintained `keytar` alternative is available
+- [ ] **Resumable batch uploads** — track progress so interrupted batches can resume (Q5)
+- [ ] **Quota-aware rate limiting** — auto-pause when approaching daily 10,000-unit API quota (Q6)
+- [ ] **Playlist management** — add videos to playlists during batch upload
+- [ ] **YAML/CSV manifest** — alternative to glob for specifying uploads with per-video metadata
+- [ ] **Web/desktop targets** — leverage TypeScript for code sharing across CLI, web, Electron/Tauri
+
 ## Completed
 
-(none yet)
+- Tasks 1–4: Language decision, scaffolding, domain entities, file discovery
+- Task 5a: Token storage interface + in-memory adapter
 
 ---
 

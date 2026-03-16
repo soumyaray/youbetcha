@@ -2,7 +2,13 @@
   "name": "youtube-batch",
   "version": "0.1.0",
   "module": "index.ts",
-  "type": "module",
+  "devDependencies": {
+    "@biomejs/biome": "^1",
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
   "private": true,
   "scripts": {
     "start": "bun run index.ts",
@@ -12,14 +18,8 @@
     "lint:fix": "bunx biome check --write src/ test/",
     "typecheck": "bunx tsc --noEmit"
   },
-  "devDependencies": {
-    "@biomejs/biome": "^1",
-    "@types/bun": "latest"
-  },
-  "peerDependencies": {
-    "typescript": "^5"
-  },
   "trustedDependencies": [
     "@biomejs/biome"
-  ]
+  ],
+  "type": "module"
 }

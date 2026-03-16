@@ -44,7 +44,12 @@ const youtube = google.youtube({ version: "v3", auth: oauthClient.getAuth() });
 
 // --- Infrastructure ---
 const fileDiscovery = new FileDiscovery();
-const videoGateway = new VideoGateway(youtube);
+const auth = oauthClient.getAuth();
+const videoGateway = new VideoGateway(async () => {
+  const { token } = await auth.getAccessToken();
+  if (!token) throw new Error("No access token available. Run: youbetcha auth login");
+  return token;
+});
 const captionGateway = new CaptionGateway(youtube);
 const playlistGateway = new PlaylistGateway(youtube);
 const videoMapper = new VideoMapper(videoGateway);

@@ -1,5 +1,6 @@
 import { statSync } from "node:fs";
 import { Command } from "commander";
+import { Playlist } from "../../../domain/playlist/entities/playlist.ts";
 import type { FileDiscovery } from "../../../infrastructure/filesystem/file-discovery.ts";
 import { ProgressDisplay } from "../../../presentation/progress-display.ts";
 import {
@@ -24,6 +25,10 @@ function createDryRunService(fileDiscovery: FileDiscovery): BatchUploadService {
         status: "dry-run",
       };
     },
+    listPlaylists: async (search) => [
+      new Playlist(`PLdry-run-${Date.now()}`, search ?? "My Playlist"),
+    ],
+    addVideoToPlaylist: async () => {},
     uploadCaption: async (videoId, subtitle) => {
       const delay = 150 + Math.random() * 350;
       await new Promise((r) => setTimeout(r, delay));

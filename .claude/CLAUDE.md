@@ -4,11 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-youtube-batch is a CLI tool for batch-managing YouTube channels via the YouTube Data API v3. Primary use cases:
+youtube-batch is a CLI tool for batch-managing YouTube content via the YouTube Data API v3. Primary use cases:
 
-- Batch uploading multiple videos to a YouTube channel
+- Batch uploading multiple videos to YouTube
 - Adding/managing subtitle (caption) files for videos
-- Channel management operations
+- Playlist management (list, create, add videos to playlists)
 
 This tool exists because YouTube Studio's web interface lacks robust batch processing capabilities.
 

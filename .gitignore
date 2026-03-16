@@ -1,6 +1,10 @@
 # Dependencies
 node_modules/
 
+# Secrets
+.env
+# Token file is stored in ~/.config/youbetcha/, not in the repo
+
 # AI tooling
 CLAUDE.local.md
 .claude/*

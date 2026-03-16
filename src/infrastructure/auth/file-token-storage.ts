@@ -19,25 +19,29 @@ export class FileTokenStorage implements TokenStorage {
   async load(): Promise<OAuthTokens | null> {
     if (!existsSync(this.path)) return null;
 
-    const raw = await Bun.file(this.path).arrayBuffer();
-    const buf = Buffer.from(raw);
-    const iv = buf.subarray(0, IV_LENGTH);
-    const tag = buf.subarray(IV_LENGTH, IV_LENGTH + TAG_LENGTH);
-    const encrypted = buf.subarray(IV_LENGTH + TAG_LENGTH);
+    try {
+      const raw = await Bun.file(this.path).arrayBuffer();
+      const buf = Buffer.from(raw);
+      const iv = buf.subarray(0, IV_LENGTH);
+      const tag = buf.subarray(IV_LENGTH, IV_LENGTH + TAG_LENGTH);
+      const encrypted = buf.subarray(IV_LENGTH + TAG_LENGTH);
 
-    const decipher = createDecipheriv(ALGORITHM, deriveKey(this.secret), iv);
-    decipher.setAuthTag(tag);
-    const decrypted = Buffer.concat([
-      decipher.update(encrypted),
-      decipher.final(),
-    ]);
+      const decipher = createDecipheriv(ALGORITHM, deriveKey(this.secret), iv);
+      decipher.setAuthTag(tag);
+      const decrypted = Buffer.concat([
+        decipher.update(encrypted),
+        decipher.final(),
+      ]);
 
-    const data = JSON.parse(decrypted.toString("utf-8"));
-    return {
-      accessToken: data.accessToken,
-      refreshToken: data.refreshToken,
-      expiresAt: new Date(data.expiresAt),
-    };
+      const data = JSON.parse(decrypted.toString("utf-8"));
+      return {
+        accessToken: data.accessToken,
+        refreshToken: data.refreshToken,
+        expiresAt: new Date(data.expiresAt),
+      };
+    } catch {
+      return null;
+    }
   }
 
   async save(tokens: OAuthTokens): Promise<void> {

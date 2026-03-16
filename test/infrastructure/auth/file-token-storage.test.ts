@@ -55,4 +55,12 @@ describe("FileTokenStorage", () => {
 
     expect(await storage.load()).toBeNull();
   });
+
+  it("returns null when token file was encrypted with a different secret", async () => {
+    const storage1 = new FileTokenStorage(tokenPath, "original-secret-key!!");
+    await storage1.save(sampleTokens);
+
+    const storage2 = new FileTokenStorage(tokenPath, "wrong-secret-key!!!!!");
+    expect(await storage2.load()).toBeNull();
+  });
 });

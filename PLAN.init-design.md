@@ -8,7 +8,7 @@
 
 ## Goal
 
-Build a CLI tool for batch-managing YouTube channels: uploading multiple videos, attaching subtitle/caption files, and basic channel management — all via the YouTube Data API v3.
+Build a CLI tool for batch-managing YouTube content: uploading multiple videos, attaching subtitle/caption files, and organizing into playlists — all via the YouTube Data API v3.
 
 ## Strategy: Vertical Slice
 
@@ -18,17 +18,23 @@ Deliver incrementally, one capability at a time:
 2. **Single video upload** — Upload one video with metadata
 3. **Batch video upload** — Upload multiple videos from a manifest/directory
 4. **Caption management** — Attach subtitle files to videos
-5. **Channel operations** — List/create channels
+5. **Playlist management** — List/create playlists, add videos to playlists
 
 ## Current State
 
 - [x] Plan created
 - [x] Language/framework decision — TypeScript + Bun
 - [x] Project scaffolding (Bun + Biome + DDD folders)
-- [ ] OAuth 2.0 authentication
-- [ ] Single video upload
-- [ ] Batch upload
-- [ ] Caption/subtitle management
+- [x] Domain entities (VideoFile, SubtitleFile, Playlist)
+- [x] File discovery (glob + subtitle auto-matching)
+- [x] Token storage (encrypted file, strategy pattern)
+- [x] YouTube video upload gateway + mapper
+- [x] YouTube caption upload gateway + mapper
+- [x] Batch upload service (parallel execution)
+- [x] CLI entry point with upload command
+- [x] **Playlist management** — list/create playlists, add videos to playlists on upload
+- [x] OAuth 2.0 authentication flow
+- [x] Manual verification of full workflow
 
 ## Key Findings
 
@@ -48,6 +54,8 @@ Deliver incrementally, one capability at a time:
 - [x] **Q5 — Progress/resume**: ~~Resumable from where it stopped?~~ **Decision: Deferred** — not needed for initial version
 - [x] **Q6 — Rate limiting**: ~~Auto-pause or user-managed?~~ **Decision: Deferred** — not needed for initial version
 - [x] **Q7 — Video metadata defaults**: ~~Config file for defaults?~~ **Decision: Derive from filenames + CLI flags.** Title derived from filename (e.g., `my-lecture-01.mp4` → "my lecture 01"). Transformation logic lives in presenters/representers. CLI flags for overrides (privacy, category, tags, etc.).
+- [x] **Q8 — Playlist on upload**: ~~Required or optional?~~ **Decision: Optional `--playlist` flag.** Videos are uploaded without playlist association unless specified.
+- [x] **Q9 — Playlist search scope**: ~~Own playlists or public search?~~ **Decision: Own playlists only.** CLI structure: `youtube-batch playlist list [search]` — lists authenticated user's playlists, optional search term to filter.
 
 ## Scope
 
@@ -56,11 +64,10 @@ Deliver incrementally, one capability at a time:
 - OAuth 2.0 authentication and token management
 - Single and batch video uploads with metadata
 - Caption/subtitle file uploads (multiple languages)
-- Basic channel listing
+- Playlist listing, creation, and adding videos to playlists
 
 **Out of scope (for now)**:
 
-- Playlist management
 - Video editing/trimming
 - Analytics/reporting
 - GUI or web interface
@@ -74,15 +81,19 @@ See `CLAUDE.md` → "Architecture" for full layer paths and conventions. Key dec
 - **Application**: Services (one per use case, railway-oriented), response DTOs.
 - **Presentation**: CLI commands and output formatting.
 
-### Domain Contexts (initial)
+### Domain Contexts
 
-- `video/` — Video entity, VideoMetadata value object
-- `caption/` — Caption entity, SubtitleFile value object, language codes
-- `channel/` — Channel entity
+- `video/` — VideoFile entity
+- `caption/` — SubtitleFile entity
+- `playlist/` — Playlist entity (playlistId, title)
 
 ## Tasks
 
 > **Test-first**: Write or update tests that fail (red) before writing the implementation to make them pass (green).
+
+### Slice 1: Batch Upload Pipeline
+
+Glob-based video discovery → parallel upload → subtitle auto-discovery → caption upload. CLI with `upload` command.
 
 - [x] 1 Decide on language, runtime, and architecture (TypeScript + Bun + DDD)
 - [x] 2 Scaffold project (Bun init, DDD folder structure, Biome linter, bun:test)
@@ -99,7 +110,43 @@ See `CLAUDE.md` → "Architecture" for full layer paths and conventions. Key dec
 - [x] 8a Failing test: batch upload service (orchestrates discovery → upload → captions)
 - [x] 8b Implementation: batch upload service (parallel execution)
 - [x] 9 CLI entry point wiring (commander, upload command, help text)
-- [ ] 10 Manual verification of full workflow (requires OAuth setup)
+
+### Slice 2: Playlist Management
+
+Organize uploaded videos into playlists. The flow:
+
+- `youtube-batch playlist list [search]` — list own playlists, optional filter by search term
+- `youtube-batch playlist create <title>` — create a new playlist
+- `youtube-batch upload <glob> --playlist <name-or-id>` — upload and add videos to a playlist
+
+The upload command resolves the playlist identifier (name or ID) to a `playlistId` before uploading. If the name is ambiguous (multiple matches), error with the matches so the user can be more specific.
+
+- [x] 11a Failing test: Playlist domain entity (title, playlistId, equality)
+- [x] 11b Implementation: Playlist entity
+- [x] 12a Failing test: Playlist list/create/addVideo gateway + mapper
+- [x] 12b Implementation: Playlist gateway + mapper (list, create, addVideo)
+- [x] 13a Failing test: `playlist list` and `playlist create` CLI commands
+- [x] 13b Implementation: playlist CLI commands
+- [x] 14a Failing test: Playlist resolution in batch upload service (name-or-id → playlistId, error on ambiguous)
+- [x] 14b Implementation: Playlist resolution + addVideoToPlaylist after each upload
+- [x] 15 Add `--playlist` flag to upload CLI command
+- [x] 16 OAuth 2.0 authentication flow (OAuthClient, auth CLI command, index.ts wiring)
+- [x] 17 Manual verification of full workflow
+
+### Slice 3: Upload Progress
+
+Large video uploads need visible progress. Switch to resumable uploads with a progress bar.
+
+- [ ] 21a Failing test: video gateway supports resumable upload with progress callback
+- [ ] 21b Implementation: resumable upload with progress reporting
+- [ ] 22 CLI displays per-video progress bar during upload (bytes uploaded / total)
+
+### Slice 4: Filename-based Title
+
+Video title is derived from the filename stem (without extension). Filenames may contain spaces. No transformation needed — use as-is. The `--title` flag overrides this for all videos in a batch.
+
+- [x] Already implemented: `video.stem` used as default title in `VideoMapper.upload()`
+- [x] Already implemented: `--title` CLI flag overrides
 
 ## Future Todos
 
@@ -108,14 +155,14 @@ Deferred items to revisit after initial version:
 - [ ] **Keychain token storage adapter** — replace encrypted file with OS keychain once a maintained `keytar` alternative is available
 - [ ] **Resumable batch uploads** — track progress so interrupted batches can resume (Q5)
 - [ ] **Quota-aware rate limiting** — auto-pause when approaching daily 10,000-unit API quota (Q6)
-- [ ] **Playlist management** — add videos to playlists during batch upload
 - [ ] **YAML/CSV manifest** — alternative to glob for specifying uploads with per-video metadata
 - [ ] **Web/desktop targets** — leverage TypeScript for code sharing across CLI, web, Electron/Tauri
 
 ## Completed
 
-- Tasks 1–4: Language decision, scaffolding, domain entities, file discovery
-- Task 5a: Token storage interface + in-memory adapter
+- Slice 1 (tasks 1–9): Scaffolding, domain entities, file discovery, token storage, YouTube video/caption gateway+mapper, batch upload service, CLI upload command
+- Slice 2 (tasks 11–17): Playlist entity, playlist list/create/addVideo gateway+mapper, playlist CLI commands, playlist resolution in batch upload, `--playlist` flag on upload command, OAuth 2.0 auth flow, manual verification
+- Slice 4: Filename-based title — already working (stem used as default, `--title` overrides)
 
 ---
 

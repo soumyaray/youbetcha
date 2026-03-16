@@ -1,13 +1,12 @@
 #!/usr/bin/env bun
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
 import { Command } from "commander";
 import { google } from "googleapis";
 import { createAuthCommand } from "./src/application/cli/commands/auth.ts";
 import { createPlaylistCommand } from "./src/application/cli/commands/playlist.ts";
 import { createUploadCommand } from "./src/application/cli/commands/upload.ts";
 import { BatchUploadService } from "./src/application/services/batch-upload.ts";
-import { FileTokenStorage } from "./src/infrastructure/auth/file-token-storage.ts";
+import { KeychainConfig } from "./src/infrastructure/auth/keychain-config.ts";
+import { KeychainTokenStorage } from "./src/infrastructure/auth/keychain-token-storage.ts";
 import { OAuthClient } from "./src/infrastructure/auth/oauth-client.ts";
 import { FileDiscovery } from "./src/infrastructure/filesystem/file-discovery.ts";
 import { CaptionGateway } from "./src/infrastructure/youtube/caption-gateway.ts";
@@ -17,19 +16,19 @@ import { PlaylistMapper } from "./src/infrastructure/youtube/playlist-mapper.ts"
 import { VideoGateway } from "./src/infrastructure/youtube/video-gateway.ts";
 import { VideoMapper } from "./src/infrastructure/youtube/video-mapper.ts";
 
-// --- OAuth setup ---
-const clientId = process.env.YOUTUBE_CLIENT_ID ?? "";
-const clientSecret = process.env.YOUTUBE_CLIENT_SECRET ?? "";
+const SERVICE_NAME = "com.youbetcha.cli";
 const redirectUri = "http://localhost:3000/callback";
-const configDir = join(
-  process.env.XDG_CONFIG_HOME ?? join(process.env.HOME ?? ".", ".config"),
-  "youbetcha",
-);
-mkdirSync(configDir, { recursive: true });
-const tokenPath = join(configDir, "tokens");
-const tokenSecret = process.env.YOUTUBE_TOKEN_SECRET ?? "youtube-batch-default";
 
-const tokenStorage = new FileTokenStorage(tokenPath, tokenSecret);
+// --- Keychain-based config + token storage ---
+const keychainConfig = new KeychainConfig(SERVICE_NAME);
+const tokenStorage = new KeychainTokenStorage(SERVICE_NAME);
+
+// --- Resolve client credentials: keychain first, env vars as fallback ---
+const savedConfig = await keychainConfig.load();
+const clientId = savedConfig?.clientId ?? process.env.YOUTUBE_CLIENT_ID ?? "";
+const clientSecret =
+  savedConfig?.clientSecret ?? process.env.YOUTUBE_CLIENT_SECRET ?? "";
+
 const oauthClient = new OAuthClient({
   clientId,
   clientSecret,
@@ -54,7 +53,7 @@ const playlistMapper = new PlaylistMapper(playlistGateway);
 
 // --- Application ---
 const batchService = new BatchUploadService({
-  findVideos: (pattern) => fileDiscovery.findVideos(pattern),
+  findVideos: (patterns) => fileDiscovery.findVideos(patterns),
   findSubtitles: (video) => fileDiscovery.findSubtitles(video),
   uploadVideo: (video, overrides, onProgress) =>
     videoMapper.upload(video, overrides, onProgress),
@@ -71,7 +70,7 @@ program
   .description("Batch upload videos and subtitles to YouTube")
   .version("0.1.0");
 
-program.addCommand(createAuthCommand(oauthClient));
+program.addCommand(createAuthCommand(oauthClient, keychainConfig));
 program.addCommand(createUploadCommand(batchService, fileDiscovery));
 program.addCommand(createPlaylistCommand(playlistMapper));
 

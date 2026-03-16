@@ -1,6 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import { Command } from "commander";
 import { createAuthCommand } from "../../../../src/application/cli/commands/auth.ts";
+import type { KeychainConfig } from "../../../../src/infrastructure/auth/keychain-config.ts";
 
 describe("auth logout command", () => {
   it("calls logout on the oauth client", async () => {
@@ -57,5 +58,41 @@ describe("auth status command", () => {
     await program.parseAsync(["node", "test", "auth", "status"]);
 
     expect(authenticateFn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("auth setup command", () => {
+  it("saves client credentials to keychain config", async () => {
+    const saveFn = mock(() => Promise.resolve());
+    const fakeConfig = { save: saveFn, load: mock(), clear: mock() };
+    const fakeClient = {
+      generateAuthUrl: mock(),
+      exchangeCode: mock(),
+      authenticate: mock(),
+      logout: mock(),
+    };
+    const cmd = createAuthCommand(
+      fakeClient as never,
+      fakeConfig as unknown as KeychainConfig,
+    );
+
+    const program = new Command();
+    program.addCommand(cmd);
+    await program.parseAsync([
+      "node",
+      "test",
+      "auth",
+      "setup",
+      "--client-id",
+      "my-id",
+      "--client-secret",
+      "my-secret",
+    ]);
+
+    expect(saveFn).toHaveBeenCalledTimes(1);
+    expect(saveFn).toHaveBeenCalledWith({
+      clientId: "my-id",
+      clientSecret: "my-secret",
+    });
   });
 });

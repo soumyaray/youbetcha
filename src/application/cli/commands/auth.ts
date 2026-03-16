@@ -1,12 +1,33 @@
 import { createServer } from "node:http";
 import { URL } from "node:url";
 import { Command } from "commander";
+import type { KeychainConfig } from "../../../infrastructure/auth/keychain-config.ts";
 import type { OAuthClient } from "../../../infrastructure/auth/oauth-client.ts";
 
 const CALLBACK_PORT = 3000;
 
-export function createAuthCommand(oauthClient: OAuthClient): Command {
+export function createAuthCommand(
+  oauthClient: OAuthClient,
+  keychainConfig?: KeychainConfig,
+): Command {
   const auth = new Command("auth").description("Manage YouTube authentication");
+
+  auth
+    .command("setup")
+    .description("Store YouTube API client credentials in the OS keychain")
+    .requiredOption("--client-id <id>", "YouTube API client ID")
+    .requiredOption("--client-secret <secret>", "YouTube API client secret")
+    .action(async (opts: { clientId: string; clientSecret: string }) => {
+      if (!keychainConfig) {
+        console.error("Keychain config not available.");
+        return;
+      }
+      await keychainConfig.save({
+        clientId: opts.clientId,
+        clientSecret: opts.clientSecret,
+      });
+      console.log("Client credentials saved to keychain.");
+    });
 
   auth
     .command("login")

@@ -11,6 +11,7 @@ export interface BatchUploadDeps {
   uploadVideo(
     video: VideoFile,
     overrides?: VideoMetadataOverrides,
+    onProgress?: (percent: number) => void,
   ): Promise<UploadResult>;
   uploadCaption(
     videoId: string,
@@ -22,6 +23,9 @@ export interface BatchUploadDeps {
 
 export interface BatchUploadOptions extends VideoMetadataOverrides {
   playlist?: string;
+  onBatchStart?: (videoStems: string[]) => void;
+  onVideoProgress?: (videoStem: string, percent: number) => void;
+  onVideoComplete?: (videoStem: string, captionLanguages: string[]) => void;
 }
 
 export interface BatchUploadResult {
@@ -38,7 +42,13 @@ export class BatchUploadService {
     pattern: string,
     options?: BatchUploadOptions,
   ): Promise<BatchUploadResult[]> {
-    const { playlist, ...overrides } = options ?? {};
+    const {
+      playlist,
+      onBatchStart,
+      onVideoProgress,
+      onVideoComplete,
+      ...overrides
+    } = options ?? {};
 
     const playlistId = playlist
       ? await this.resolvePlaylist(playlist)
@@ -46,10 +56,16 @@ export class BatchUploadService {
 
     const videos = await this.deps.findVideos(pattern);
 
+    onBatchStart?.(videos.map((v) => v.stem));
+
     return Promise.all(
       videos.map(async (video) => {
+        const videoProgress = onVideoProgress
+          ? (percent: number) => onVideoProgress(video.stem, percent)
+          : undefined;
+
         const [upload, subtitles] = await Promise.all([
-          this.deps.uploadVideo(video, overrides),
+          this.deps.uploadVideo(video, overrides, videoProgress),
           this.deps.findSubtitles(video),
         ]);
 
@@ -58,6 +74,9 @@ export class BatchUploadService {
             this.deps.uploadCaption(upload.videoId, subtitle),
           ),
         );
+
+        const captionLanguages = captions.map((c) => c.language);
+        onVideoComplete?.(video.stem, captionLanguages);
 
         if (playlistId && this.deps.addVideoToPlaylist) {
           await this.deps.addVideoToPlaylist(playlistId, upload.videoId);

@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import type { UploadResult } from "../../application/responses/upload-result.ts";
 import type { VideoFile } from "../../domain/video/entities/video-file.ts";
 import type { VideoGateway } from "./video-gateway.ts";
@@ -15,7 +16,18 @@ export class VideoMapper {
   async upload(
     video: VideoFile,
     overrides?: VideoMetadataOverrides,
+    onProgress?: (percent: number) => void,
   ): Promise<UploadResult> {
+    let onUploadProgress: ((event: { bytesRead: number }) => void) | undefined;
+
+    if (onProgress) {
+      const totalBytes = statSync(video.path).size;
+      onUploadProgress = (event: { bytesRead: number }) => {
+        const percent = Math.round((event.bytesRead / totalBytes) * 100);
+        onProgress(percent);
+      };
+    }
+
     const response = await this.gateway.insert({
       part: ["snippet", "status"],
       requestBody: {
@@ -29,6 +41,7 @@ export class VideoMapper {
         },
       },
       mediaPath: video.path,
+      ...(onUploadProgress ? { onUploadProgress } : {}),
     });
 
     const snippet = response.snippet as Record<string, unknown>;

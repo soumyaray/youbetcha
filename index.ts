@@ -56,7 +56,8 @@ const playlistMapper = new PlaylistMapper(playlistGateway);
 const batchService = new BatchUploadService({
   findVideos: (pattern) => fileDiscovery.findVideos(pattern),
   findSubtitles: (video) => fileDiscovery.findSubtitles(video),
-  uploadVideo: (video, overrides) => videoMapper.upload(video, overrides),
+  uploadVideo: (video, overrides, onProgress) =>
+    videoMapper.upload(video, overrides, onProgress),
   uploadCaption: (videoId, subtitle) => captionMapper.upload(videoId, subtitle),
   listPlaylists: (search) => playlistMapper.listOwn(search),
   addVideoToPlaylist: (playlistId, videoId) =>
@@ -71,7 +72,7 @@ program
   .version("0.1.0");
 
 program.addCommand(createAuthCommand(oauthClient));
-program.addCommand(createUploadCommand(batchService));
+program.addCommand(createUploadCommand(batchService, fileDiscovery));
 program.addCommand(createPlaylistCommand(playlistMapper));
 
 program.parse();

@@ -44,4 +44,44 @@ describe("VideoGateway", () => {
     expect(args.media.body).toBeInstanceOf(ReadStream);
     expect(result.id).toBe("abc123");
   });
+
+  it("passes onUploadProgress callback to the youtube API", async () => {
+    const insertFn = mock(() =>
+      Promise.resolve({
+        data: { id: "abc123", snippet: { title: "lecture-01" } },
+      }),
+    );
+
+    const gateway = new VideoGateway({ videos: { insert: insertFn } } as never);
+    const progressFn = mock(() => {});
+
+    await gateway.insert({
+      part: ["snippet", "status"],
+      requestBody: { snippet: { title: "lecture-01" } },
+      mediaPath: videoPath,
+      onUploadProgress: progressFn,
+    });
+
+    const args = firstCallArg(insertFn);
+    expect(args.onUploadProgress).toBe(progressFn);
+  });
+
+  it("omits onUploadProgress when not provided", async () => {
+    const insertFn = mock(() =>
+      Promise.resolve({
+        data: { id: "abc123", snippet: { title: "lecture-01" } },
+      }),
+    );
+
+    const gateway = new VideoGateway({ videos: { insert: insertFn } } as never);
+
+    await gateway.insert({
+      part: ["snippet", "status"],
+      requestBody: { snippet: { title: "lecture-01" } },
+      mediaPath: videoPath,
+    });
+
+    const args = firstCallArg(insertFn);
+    expect(args.onUploadProgress).toBeUndefined();
+  });
 });

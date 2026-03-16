@@ -135,11 +135,14 @@ The upload command resolves the playlist identifier (name or ID) to a `playlistI
 
 ### Slice 3: Upload Progress
 
-Large video uploads need visible progress. Switch to resumable uploads with a progress bar.
+Large video uploads need visible progress. Percentage display via `onUploadProgress` callback.
 
-- [ ] 21a Failing test: video gateway supports resumable upload with progress callback
-- [ ] 21b Implementation: resumable upload with progress reporting
-- [ ] 22 CLI displays per-video progress bar during upload (bytes uploaded / total)
+- [x] 21a Failing test: video gateway supports progress callback; mapper computes percentage from file size; service passes per-video progress
+- [x] 21b Implementation: gateway accepts `onUploadProgress`, mapper stats file and computes %, service threads `onVideoProgress` callback
+- [x] 22 CLI displays per-video percentage progress during upload (e.g., `lecture-01: 42%`)
+- [x] 23 Caption status shown as suffix on video line (`onVideoComplete` with caption languages)
+- [x] 24 `--dry-run` flag: simulates uploads with progress using real file discovery + mock API calls
+- [x] 25 Multi-line progress display: `ProgressDisplay` class uses ANSI escape codes to update each video's line in-place during parallel uploads; `onBatchStart` callback allocates lines upfront
 
 ### Slice 4: Filename-based Title
 
@@ -162,8 +165,9 @@ Deferred items to revisit after initial version:
 
 - Slice 1 (tasks 1–9): Scaffolding, domain entities, file discovery, token storage, YouTube video/caption gateway+mapper, batch upload service, CLI upload command
 - Slice 2 (tasks 11–17): Playlist entity, playlist list/create/addVideo gateway+mapper, playlist CLI commands, playlist resolution in batch upload, `--playlist` flag on upload command, OAuth 2.0 auth flow, manual verification
+- Slice 3 (tasks 21–25): Upload progress — gateway accepts `onUploadProgress`, mapper computes percentage from file size, service threads per-video progress + completion callbacks, multi-line ANSI display for parallel uploads, caption status as suffix, `--dry-run` mode for local testing
 - Slice 4: Filename-based title — already working (stem used as default, `--title` overrides)
 
 ---
 
-Last updated: 2026-03-16
+Last updated: 2026-03-16 (Slice 3 complete)

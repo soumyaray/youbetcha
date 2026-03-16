@@ -1,4 +1,7 @@
-import { describe, expect, it, mock } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { VideoFile } from "../../../src/domain/video/entities/video-file.ts";
 import { VideoMapper } from "../../../src/infrastructure/youtube/video-mapper.ts";
 
@@ -8,6 +11,19 @@ function firstCallArg(fn: { mock: { calls: unknown[][] } }): any {
 }
 
 describe("VideoMapper", () => {
+  const testDir = join(tmpdir(), `youtube-batch-mapper-test-${Date.now()}`);
+  const videoPath = join(testDir, "progress-test.mp4");
+  const videoContent = "x".repeat(1000); // 1000 bytes
+
+  beforeEach(() => {
+    mkdirSync(testDir, { recursive: true });
+    writeFileSync(videoPath, videoContent);
+  });
+
+  afterEach(() => {
+    rmSync(testDir, { recursive: true, force: true });
+  });
+
   it("uploads a video with default metadata derived from filename", async () => {
     const insertFn = mock(() =>
       Promise.resolve({
@@ -59,5 +75,58 @@ describe("VideoMapper", () => {
     );
     expect(params.requestBody.status.privacyStatus).toBe("unlisted");
     expect(params.requestBody.snippet.tags).toEqual(["ddd", "architecture"]);
+  });
+
+  it("passes progress callback that computes percentage from file size", async () => {
+    const progressEvents: number[] = [];
+    let capturedOnUploadProgress:
+      | ((event: { bytesRead: number }) => void)
+      | undefined;
+
+    const insertFn = mock((params: Record<string, unknown>) => {
+      capturedOnUploadProgress =
+        params.onUploadProgress as typeof capturedOnUploadProgress;
+      return Promise.resolve({
+        id: "vid1",
+        snippet: { title: "progress-test" },
+        status: { uploadStatus: "uploaded" },
+      });
+    });
+
+    const fakeGateway = { insert: insertFn };
+    const mapper = new VideoMapper(fakeGateway as never);
+
+    await mapper.upload(
+      new VideoFile(videoPath),
+      undefined,
+      (percent: number) => progressEvents.push(percent),
+    );
+
+    expect(capturedOnUploadProgress).toBeDefined();
+
+    // Simulate progress events from the API (file is 1000 bytes)
+    capturedOnUploadProgress?.({ bytesRead: 250 });
+    capturedOnUploadProgress?.({ bytesRead: 500 });
+    capturedOnUploadProgress?.({ bytesRead: 1000 });
+
+    expect(progressEvents).toEqual([25, 50, 100]);
+  });
+
+  it("does not pass onUploadProgress when no progress callback given", async () => {
+    const insertFn = mock(() =>
+      Promise.resolve({
+        id: "vid1",
+        snippet: { title: "test" },
+        status: { uploadStatus: "uploaded" },
+      }),
+    );
+
+    const fakeGateway = { insert: insertFn };
+    const mapper = new VideoMapper(fakeGateway as never);
+
+    await mapper.upload(new VideoFile("/videos/test.mp4"));
+
+    const params = firstCallArg(insertFn);
+    expect(params.onUploadProgress).toBeUndefined();
   });
 });

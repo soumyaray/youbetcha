@@ -1,10 +1,45 @@
+import { statSync } from "node:fs";
 import { Command } from "commander";
-import type {
-  BatchUploadOptions,
+import type { FileDiscovery } from "../../../infrastructure/filesystem/file-discovery.ts";
+import { ProgressDisplay } from "../../../presentation/progress-display.ts";
+import {
+  type BatchUploadOptions,
   BatchUploadService,
 } from "../../services/batch-upload.ts";
 
-export function createUploadCommand(service: BatchUploadService): Command {
+function createDryRunService(fileDiscovery: FileDiscovery): BatchUploadService {
+  return new BatchUploadService({
+    findVideos: (pattern) => fileDiscovery.findVideos(pattern),
+    findSubtitles: (video) => fileDiscovery.findSubtitles(video),
+    uploadVideo: async (video, _overrides, onProgress) => {
+      const steps = 10;
+      for (let i = 1; i <= steps; i++) {
+        const delay = 100 + Math.random() * 300;
+        await new Promise((r) => setTimeout(r, delay));
+        onProgress?.(Math.round((i / steps) * 100));
+      }
+      return {
+        videoId: `dry-run-${video.stem}`,
+        title: video.stem,
+        status: "dry-run",
+      };
+    },
+    uploadCaption: async (videoId, subtitle) => {
+      const delay = 150 + Math.random() * 350;
+      await new Promise((r) => setTimeout(r, delay));
+      return {
+        captionId: `dry-run-cap-${subtitle.languageCode}`,
+        videoId,
+        language: subtitle.languageCode,
+      };
+    },
+  });
+}
+
+export function createUploadCommand(
+  service: BatchUploadService,
+  fileDiscovery?: FileDiscovery,
+): Command {
   return new Command("upload")
     .description("Batch upload videos and auto-discover subtitles")
     .argument("<glob>", "Glob pattern for video files (e.g., lectures/*.mp4)")
@@ -19,6 +54,7 @@ export function createUploadCommand(service: BatchUploadService): Command {
       "--playlist <name-or-id>",
       "Add uploaded videos to a playlist (name or ID)",
     )
+    .option("--dry-run", "Simulate uploads without calling the YouTube API")
     .action(async (glob: string, opts: Record<string, unknown>) => {
       const overrides: BatchUploadOptions = {};
       if (opts.title) overrides.title = opts.title as string;
@@ -27,17 +63,24 @@ export function createUploadCommand(service: BatchUploadService): Command {
       if (opts.tags) overrides.tags = opts.tags as string[];
       if (opts.playlist) overrides.playlist = opts.playlist as string;
 
-      const results = await service.execute(glob, overrides);
+      const display = new ProgressDisplay(process.stderr);
+      overrides.onBatchStart = (stems) => display.start(stems);
+      overrides.onVideoProgress = (stem, pct) =>
+        display.updateProgress(stem, pct);
+      overrides.onVideoComplete = (stem, langs) =>
+        display.complete(stem, langs);
 
-      for (const result of results) {
-        console.log(`Uploaded: ${result.title} (${result.videoId})`);
-        for (const caption of result.captions) {
-          console.log(`  Caption: ${caption.language} (${caption.captionId})`);
-        }
-      }
+      const activeService =
+        opts.dryRun && fileDiscovery
+          ? createDryRunService(fileDiscovery)
+          : service;
+
+      const results = await activeService.execute(glob, overrides);
 
       if (results.length === 0) {
         console.log("No videos found matching the pattern.");
+      } else {
+        console.log(`Done: ${results.length} video(s) uploaded.`);
       }
     });
 }

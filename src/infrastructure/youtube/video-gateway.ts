@@ -5,6 +5,7 @@ export interface VideoInsertParams {
   part: string[];
   requestBody: Record<string, unknown>;
   mediaPath: string;
+  onUploadProgress?: (event: { bytesRead: number }) => void;
 }
 
 export class VideoGateway {
@@ -17,6 +18,9 @@ export class VideoGateway {
       media: {
         body: createReadStream(params.mediaPath),
       },
+      ...(params.onUploadProgress
+        ? { onUploadProgress: params.onUploadProgress }
+        : {}),
     });
     return response.data as Record<string, unknown>;
   }

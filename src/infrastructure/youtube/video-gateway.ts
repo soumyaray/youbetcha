@@ -2,7 +2,7 @@ import { readFileSync, statSync } from "node:fs";
 
 const UPLOAD_URL =
   "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable";
-const CHUNK_SIZE = 256 * 1024; // 256 KB (YouTube minimum)
+const CHUNK_SIZE = 5 * 1024 * 1024; // 5 MB (must be multiple of 256 KB)
 
 export interface VideoInsertParams {
   part: string[];

@@ -91,9 +91,9 @@ See `CLAUDE.md` → "Architecture" for full layer paths and conventions. Key dec
 - [x] 4a Failing test: file discovery (glob expansion, subtitle auto-matching)
 - [x] 4b Implementation: FileDiscovery infrastructure
 - [x] 5a Failing test: auth token storage interface + in-memory adapter
-- [ ] 5b Implementation: encrypted file token storage
-- [ ] 6a Failing test: YouTube gateway + mapper (video upload)
-- [ ] 6b Implementation: video upload via resumable upload API
+- [x] 5b Implementation: encrypted file token storage
+- [x] 6a Failing test: YouTube gateway + mapper (video upload)
+- [x] 6b Implementation: video upload via YouTube API
 - [ ] 7a Failing test: caption upload gateway + mapper
 - [ ] 7b Implementation: caption upload
 - [ ] 8a Failing test: batch upload service (orchestrates discovery → upload → captions)

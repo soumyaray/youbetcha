@@ -49,4 +49,27 @@ describe("upload command", () => {
     expect(overrides.privacyStatus).toBe("unlisted");
     expect(overrides.description).toBe("A description");
   });
+
+  it("passes --playlist flag as playlist option", async () => {
+    const executeFn = mock(() => Promise.resolve([]));
+    const fakeBatchService = { execute: executeFn };
+    const cmd = createUploadCommand(fakeBatchService as never);
+
+    const program = new Command();
+    program.addCommand(cmd);
+    await program.parseAsync([
+      "node",
+      "test",
+      "upload",
+      "*.mp4",
+      "--playlist",
+      "My Lectures",
+    ]);
+
+    const [, overrides] = executeFn.mock.calls[0] as unknown as [
+      string,
+      Record<string, unknown>,
+    ];
+    expect(overrides.playlist).toBe("My Lectures");
+  });
 });

@@ -1,6 +1,8 @@
 import { Command } from "commander";
-import type { VideoMetadataOverrides } from "../../../infrastructure/youtube/video-mapper.ts";
-import type { BatchUploadService } from "../../services/batch-upload.ts";
+import type {
+  BatchUploadOptions,
+  BatchUploadService,
+} from "../../services/batch-upload.ts";
 
 export function createUploadCommand(service: BatchUploadService): Command {
   return new Command("upload")
@@ -13,12 +15,17 @@ export function createUploadCommand(service: BatchUploadService): Command {
       "Privacy status: private, unlisted, or public",
     )
     .option("--tags <tags...>", "Tags for the video")
+    .option(
+      "--playlist <name-or-id>",
+      "Add uploaded videos to a playlist (name or ID)",
+    )
     .action(async (glob: string, opts: Record<string, unknown>) => {
-      const overrides: VideoMetadataOverrides = {};
+      const overrides: BatchUploadOptions = {};
       if (opts.title) overrides.title = opts.title as string;
       if (opts.description) overrides.description = opts.description as string;
       if (opts.privacy) overrides.privacyStatus = opts.privacy as string;
       if (opts.tags) overrides.tags = opts.tags as string[];
+      if (opts.playlist) overrides.playlist = opts.playlist as string;
 
       const results = await service.execute(glob, overrides);
 

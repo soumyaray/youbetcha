@@ -1,4 +1,5 @@
 import type { SubtitleFile } from "../../domain/caption/entities/subtitle-file.ts";
+import type { Playlist } from "../../domain/playlist/entities/playlist.ts";
 import type { VideoFile } from "../../domain/video/entities/video-file.ts";
 import type { VideoMetadataOverrides } from "../../infrastructure/youtube/video-mapper.ts";
 import type { CaptionResult } from "../responses/caption-result.ts";
@@ -15,6 +16,12 @@ export interface BatchUploadDeps {
     videoId: string,
     subtitle: SubtitleFile,
   ): Promise<CaptionResult>;
+  listPlaylists?(search?: string): Promise<Playlist[]>;
+  addVideoToPlaylist?(playlistId: string, videoId: string): Promise<void>;
+}
+
+export interface BatchUploadOptions extends VideoMetadataOverrides {
+  playlist?: string;
 }
 
 export interface BatchUploadResult {
@@ -29,8 +36,14 @@ export class BatchUploadService {
 
   async execute(
     pattern: string,
-    overrides?: VideoMetadataOverrides,
+    options?: BatchUploadOptions,
   ): Promise<BatchUploadResult[]> {
+    const { playlist, ...overrides } = options ?? {};
+
+    const playlistId = playlist
+      ? await this.resolvePlaylist(playlist)
+      : undefined;
+
     const videos = await this.deps.findVideos(pattern);
 
     return Promise.all(
@@ -46,6 +59,10 @@ export class BatchUploadService {
           ),
         );
 
+        if (playlistId && this.deps.addVideoToPlaylist) {
+          await this.deps.addVideoToPlaylist(playlistId, upload.videoId);
+        }
+
         return {
           videoId: upload.videoId,
           title: upload.title,
@@ -54,5 +71,34 @@ export class BatchUploadService {
         };
       }),
     );
+  }
+
+  private async resolvePlaylist(playlist: string): Promise<string> {
+    if (playlist.startsWith("PL")) {
+      return playlist;
+    }
+
+    if (!this.deps.listPlaylists) {
+      throw new Error("Playlist resolution requires listPlaylists dependency");
+    }
+
+    const matches = await this.deps.listPlaylists(playlist);
+
+    if (matches.length === 0) {
+      throw new Error(`No playlist found matching "${playlist}"`);
+    }
+
+    if (matches.length > 1) {
+      const names = matches.map((pl) => `${pl.title} (${pl.playlistId})`);
+      throw new Error(
+        `Ambiguous playlist name "${playlist}". Matches: ${names.join(", ")}`,
+      );
+    }
+
+    const match = matches[0];
+    if (!match) {
+      throw new Error(`No playlist found matching "${playlist}"`);
+    }
+    return match.playlistId;
   }
 }

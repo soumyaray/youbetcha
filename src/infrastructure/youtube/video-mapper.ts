@@ -1,4 +1,6 @@
+import type { UploadResult } from "../../application/responses/upload-result.ts";
 import type { VideoFile } from "../../domain/video/entities/video-file.ts";
+import type { VideoGateway } from "./video-gateway.ts";
 
 export interface VideoMetadataOverrides {
   title?: string;
@@ -7,17 +9,16 @@ export interface VideoMetadataOverrides {
   tags?: string[];
 }
 
-export interface UploadResult {
-  videoId: string;
-  title: string;
-  status: string;
-}
-
 export class VideoMapper {
-  toUploadParams(video: VideoFile, overrides?: VideoMetadataOverrides) {
-    return {
+  constructor(private readonly gateway: VideoGateway) {}
+
+  async upload(
+    video: VideoFile,
+    overrides?: VideoMetadataOverrides,
+  ): Promise<UploadResult> {
+    const response = await this.gateway.insert({
       part: ["snippet", "status"],
-      resource: {
+      requestBody: {
         snippet: {
           title: overrides?.title ?? video.stem,
           description: overrides?.description ?? "",
@@ -27,13 +28,9 @@ export class VideoMapper {
           privacyStatus: overrides?.privacyStatus ?? "private",
         },
       },
-      media: {
-        body: video.path,
-      },
-    };
-  }
+      mediaPath: video.path,
+    });
 
-  fromUploadResponse(response: Record<string, unknown>): UploadResult {
     const snippet = response.snippet as Record<string, unknown>;
     const status = response.status as Record<string, unknown>;
     return {

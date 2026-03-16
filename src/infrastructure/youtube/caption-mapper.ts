@@ -1,29 +1,26 @@
+import type { CaptionResult } from "../../application/responses/caption-result.ts";
 import type { SubtitleFile } from "../../domain/caption/entities/subtitle-file.ts";
-
-export interface CaptionResult {
-  captionId: string;
-  videoId: string;
-  language: string;
-}
+import type { CaptionGateway } from "./caption-gateway.ts";
 
 export class CaptionMapper {
-  toInsertParams(videoId: string, subtitle: SubtitleFile) {
-    return {
+  constructor(private readonly gateway: CaptionGateway) {}
+
+  async upload(
+    videoId: string,
+    subtitle: SubtitleFile,
+  ): Promise<CaptionResult> {
+    const response = await this.gateway.insert({
       part: ["snippet"],
-      resource: {
+      requestBody: {
         snippet: {
           videoId,
           language: subtitle.languageCode,
           name: subtitle.languageCode,
         },
       },
-      media: {
-        body: subtitle.path,
-      },
-    };
-  }
+      mediaPath: subtitle.path,
+    });
 
-  fromInsertResponse(response: Record<string, unknown>): CaptionResult {
     const snippet = response.snippet as Record<string, string> | undefined;
     return {
       captionId: response.id as string,

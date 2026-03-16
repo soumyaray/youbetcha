@@ -50,12 +50,13 @@ src/
 │
 ├── application/
 │   ├── services/               # Use cases, orchestration
+│   ├── cli/                    # CLI commands (controllers — parse args, call services)
+│   │   └── commands/
 │   ├── policies/               # Application policies (actor-dependent)
 │   └── responses/              # Response DTOs
 │
 └── presentation/
-    ├── cli/                    # CLI commands and output formatting
-    └── representers/       # Serialization, filename→metadata transformation
+    └── representers/           # Output formatting, filename→title transformation
 ```
 
 ### Dependency Rules

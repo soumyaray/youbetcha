@@ -1,27 +1,32 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, mock } from "bun:test";
 import { SubtitleFile } from "../../../src/domain/caption/entities/subtitle-file.ts";
 import { CaptionMapper } from "../../../src/infrastructure/youtube/caption-mapper.ts";
 
+// biome-ignore lint/suspicious/noExplicitAny: test helper for mock call arg extraction
+function firstCallArg(fn: { mock: { calls: unknown[][] } }): any {
+  return (fn.mock.calls[0] as unknown[])[0];
+}
+
 describe("CaptionMapper", () => {
-  const mapper = new CaptionMapper();
+  it("uploads a caption for a video", async () => {
+    const insertFn = mock(() =>
+      Promise.resolve({
+        id: "cap456",
+        snippet: { videoId: "vid123", language: "en", name: "en" },
+      }),
+    );
+    const fakeGateway = { insert: insertFn };
+    const mapper = new CaptionMapper(fakeGateway as never);
 
-  it("maps a SubtitleFile to YouTube captions.insert params", () => {
-    const sub = new SubtitleFile("/videos/lecture-01.en.srt");
-    const params = mapper.toInsertParams("vid123", sub);
+    const result = await mapper.upload(
+      "vid123",
+      new SubtitleFile("/videos/lecture-01.en.srt"),
+    );
 
-    expect(params.resource.snippet.videoId).toBe("vid123");
-    expect(params.resource.snippet.language).toBe("en");
-    expect(params.resource.snippet.name).toBe("en");
-    expect(params.media.body).toBe("/videos/lecture-01.en.srt");
-  });
-
-  it("maps a YouTube API response to a domain caption result", () => {
-    const apiResponse = {
-      id: "cap456",
-      snippet: { videoId: "vid123", language: "en", name: "en" },
-    };
-
-    const result = mapper.fromInsertResponse(apiResponse);
+    const params = firstCallArg(insertFn);
+    expect(params.requestBody.snippet.videoId).toBe("vid123");
+    expect(params.requestBody.snippet.language).toBe("en");
+    expect(params.mediaPath).toBe("/videos/lecture-01.en.srt");
 
     expect(result.captionId).toBe("cap456");
     expect(result.videoId).toBe("vid123");

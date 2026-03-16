@@ -1,28 +1,23 @@
 import { createReadStream } from "node:fs";
 import type { youtube_v3 } from "googleapis";
-import type { SubtitleFile } from "../../domain/caption/entities/subtitle-file.ts";
-import type { CaptionMapper, CaptionResult } from "./caption-mapper.ts";
+
+export interface CaptionInsertParams {
+  part: string[];
+  requestBody: Record<string, unknown>;
+  mediaPath: string;
+}
 
 export class CaptionGateway {
-  constructor(
-    private readonly youtube: youtube_v3.Youtube,
-    private readonly mapper: CaptionMapper,
-  ) {}
+  constructor(private readonly youtube: youtube_v3.Youtube) {}
 
-  async uploadCaption(
-    videoId: string,
-    subtitle: SubtitleFile,
-  ): Promise<CaptionResult> {
-    const params = this.mapper.toInsertParams(videoId, subtitle);
+  async insert(params: CaptionInsertParams): Promise<Record<string, unknown>> {
     const response = await this.youtube.captions.insert({
       part: params.part,
-      requestBody: params.resource,
+      requestBody: params.requestBody,
       media: {
-        body: createReadStream(params.media.body),
+        body: createReadStream(params.mediaPath),
       },
     });
-    return this.mapper.fromInsertResponse(
-      response.data as Record<string, unknown>,
-    );
+    return response.data as Record<string, unknown>;
   }
 }

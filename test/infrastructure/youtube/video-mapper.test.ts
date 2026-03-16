@@ -1,48 +1,63 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, mock } from "bun:test";
 import { VideoFile } from "../../../src/domain/video/entities/video-file.ts";
 import { VideoMapper } from "../../../src/infrastructure/youtube/video-mapper.ts";
 
+// biome-ignore lint/suspicious/noExplicitAny: test helper for mock call arg extraction
+function firstCallArg(fn: { mock: { calls: unknown[][] } }): any {
+  return (fn.mock.calls[0] as unknown[])[0];
+}
+
 describe("VideoMapper", () => {
-  const mapper = new VideoMapper();
+  it("uploads a video with default metadata derived from filename", async () => {
+    const insertFn = mock(() =>
+      Promise.resolve({
+        id: "dQw4w9WgXcQ",
+        snippet: { title: "CSDS2026-01" },
+        status: { uploadStatus: "uploaded", privacyStatus: "private" },
+      }),
+    );
+    const fakeGateway = { insert: insertFn };
+    const mapper = new VideoMapper(fakeGateway as never);
 
-  it("maps a VideoFile to YouTube API upload params", () => {
-    const video = new VideoFile("/videos/CSDS2026-01.mp4");
-    const params = mapper.toUploadParams(video);
+    const result = await mapper.upload(
+      new VideoFile("/videos/CSDS2026-01.mp4"),
+    );
 
-    expect(params.resource.snippet.title).toBe("CSDS2026-01");
-    expect(params.resource.snippet.description).toBe("");
-    expect(params.resource.status.privacyStatus).toBe("private");
-    expect(params.media.body).toBe("/videos/CSDS2026-01.mp4");
+    const params = firstCallArg(insertFn);
+    expect(params.requestBody.snippet.title).toBe("CSDS2026-01");
+    expect(params.requestBody.snippet.description).toBe("");
+    expect(params.requestBody.status.privacyStatus).toBe("private");
+    expect(params.mediaPath).toBe("/videos/CSDS2026-01.mp4");
+
+    expect(result.videoId).toBe("dQw4w9WgXcQ");
+    expect(result.title).toBe("CSDS2026-01");
+    expect(result.status).toBe("uploaded");
   });
 
-  it("applies metadata overrides", () => {
-    const video = new VideoFile("/videos/lecture-03.mp4");
-    const params = mapper.toUploadParams(video, {
+  it("applies metadata overrides", async () => {
+    const insertFn = mock(() =>
+      Promise.resolve({
+        id: "xyz789",
+        snippet: { title: "Lecture 3: Intro to DDD" },
+        status: { uploadStatus: "uploaded", privacyStatus: "unlisted" },
+      }),
+    );
+    const fakeGateway = { insert: insertFn };
+    const mapper = new VideoMapper(fakeGateway as never);
+
+    await mapper.upload(new VideoFile("/videos/lecture-03.mp4"), {
       title: "Lecture 3: Intro to DDD",
       description: "Domain-Driven Design basics",
       privacyStatus: "unlisted",
       tags: ["ddd", "architecture"],
     });
 
-    expect(params.resource.snippet.title).toBe("Lecture 3: Intro to DDD");
-    expect(params.resource.snippet.description).toBe(
+    const params = firstCallArg(insertFn);
+    expect(params.requestBody.snippet.title).toBe("Lecture 3: Intro to DDD");
+    expect(params.requestBody.snippet.description).toBe(
       "Domain-Driven Design basics",
     );
-    expect(params.resource.status.privacyStatus).toBe("unlisted");
-    expect(params.resource.snippet.tags).toEqual(["ddd", "architecture"]);
-  });
-
-  it("maps a YouTube API response to a domain upload result", () => {
-    const apiResponse = {
-      id: "dQw4w9WgXcQ",
-      snippet: { title: "CSDS2026-01" },
-      status: { uploadStatus: "uploaded", privacyStatus: "private" },
-    };
-
-    const result = mapper.fromUploadResponse(apiResponse);
-
-    expect(result.videoId).toBe("dQw4w9WgXcQ");
-    expect(result.title).toBe("CSDS2026-01");
-    expect(result.status).toBe("uploaded");
+    expect(params.requestBody.status.privacyStatus).toBe("unlisted");
+    expect(params.requestBody.snippet.tags).toEqual(["ddd", "architecture"]);
   });
 });
